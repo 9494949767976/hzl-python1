@@ -42,3 +42,12 @@
 
 4 浏览器访问接口文档 http://127.0.0.1:8000/docs
 
+五 运行截图
+1 网页主界面
+todo-image/主界面.png
+2 接口文档
+todo-image/接口.png
+3 服务启动
+todo-image/终端服务启动.png
+4 测试通过
+todo-image/测试通过.png
