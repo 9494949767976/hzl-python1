@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="UTF-8">
+    <title>我的待办清单</title>
+    <style>
+        body { font-family: Arial; background: #f4f6f8; padding: 20px; }
+        .box { max-width: 760px; margin: auto; background: white; padding: 20px; border-radius: 8px; }
+        h1 { text-align: center; font-size: 22px; }
+        .row { display: flex; gap: 8px; margin-bottom: 12px; flex-wrap: wrap; }
+        input, select { padding: 8px; font-size: 14px; }
+        input[type="text"] { flex: 1; min-width: 160px; }
+        button { padding: 7px 12px; cursor: pointer; border: none; border-radius: 4px; }
+        .add-btn { background: #007bff; color: white; }
+        .done-btn { background: #28a745; color: white; }
+        .del-btn { background: #dc3545; color: white; }
+        table { width: 100%; border-collapse: collapse; margin-top: 10px; }
+        th, td { border-bottom: 1px solid #eee; padding: 8px; text-align: left; font-size: 14px; }
+        .done-text { text-decoration: line-through; color: gray; }
+        .pager { margin-top: 12px; text-align: center; }
+        .pager button { margin: 0 4px; }
+    </style>
+</head>
+<body>
+<div class="box">
+    <h1>个人待办清单</h1>
+
+    <div class="row">
+        <input id="taskInput" type="text" placeholder="输入任务标题">
+        <input id="categoryInput" type="text" placeholder="分类，如学习" style="width:110px">
+        <select id="priorityInput">
+            <option value="1">低优先级</option>
+            <option value="2" selected>中优先级</option>
+            <option value="3">高优先级</option>
+        </select>
+        <input id="dueInput" type="date" style="width:130px">
+        <button class="add-btn" onclick="addTodo()">添加</button>
+    </div>
+
+    <div class="row">
+        <input id="keywordInput" type="text" placeholder="按标题搜索">
+        <select id="doneInput">
+            <option value="">全部状态</option>
+            <option value="false">未完成</option>
+            <option value="true">已完成</option>
+        </select>
+        <input id="categoryFilter" type="text" placeholder="按分类筛选" style="width:120px">
+        <button onclick="loadTodos(1)">筛选</button>
+    </div>
+
+    <table>
+        <thead>
+        <tr>
+            <th>编号</th>
+            <th>标题</th>
+            <th>分类</th>
+            <th>优先级</th>
+            <th>截止日期</th>
+            <th>状态</th>
+            <th>操作</th>
+        </tr>
+        </thead>
+        <tbody id="todoBody"></tbody>
+    </table>
+
+    <div class="pager">
+        <button onclick="changePage(-1)">上一页</button>
+        <span id="pageInfo"></span>
+        <button onclick="changePage(1)">下一页</button>
+    </div>
+</div>
+
+<script>
+    let currentPage = 1;
+    let total = 0;
+    const pageSize = 5;
+
+    function buildQuery(page) {
+        const params = new URLSearchParams();
+        params.append("page", page);
+        params.append("page_size", pageSize);
+
+        const keyword = document.getElementById("keywordInput").value.trim();
+        const done = document.getElementById("doneInput").value;
+        const category = document.getElementById("categoryFilter").value.trim();
+
+        if (keyword) params.append("keyword", keyword);
+        if (done !== "") params.append("done", done);
+        if (category) params.append("category", category);
+        return params.toString();
+    }
+
+    async function loadTodos(page) {
+        if (page) currentPage = page;
+        const res = await fetch("/todos?" + buildQuery(currentPage));
+        const body = await res.json();
+        total = body.total;
+
+        const tbody = document.getElementById("todoBody");
+        tbody.innerHTML = "";
+
+        body.data.forEach(t => {
+            const tr = document.createElement("tr");
+            const priorityText = t.priority === 3 ? "高" : (t.priority === 1 ? "低" : "中");
+            tr.innerHTML = `
+                <td>${t.id}</td>
+                <td class="${t.done ? 'done-text' : ''}">${t.title}</td>
+                <td>${t.category}</td>
+                <td>${priorityText}</td>
+                <td>${t.due_date || '-'}</td>
+                <td>${t.done ? '已完成' : '未完成'}</td>
+                <td>
+                    ${!t.done ? `<button class="done-btn" onclick="finishTodo(${t.id})">完成</button>` : ''}
+                    <button class="del-btn" onclick="deleteTodo(${t.id})">删除</button>
+                </td>
+            `;
+            tbody.appendChild(tr);
+        });
+
+        const totalPages = Math.max(1, Math.ceil(total / pageSize));
+        document.getElementById("pageInfo").innerText =
+            `第 ${currentPage} 页 共 ${totalPages} 页 总任务 ${total} 条`;
+    }
+
+    async function addTodo() {
+        const title = document.getElementById("taskInput").value.trim();
+        const category = document.getElementById("categoryInput").value.trim() || "默认";
+        const priority = Number(document.getElementById("priorityInput").value);
+        const due_date = document.getElementById("dueInput").value;
+
+        if (!title) {
+            alert("请输入任务标题");
+            return;
+        }
+
+        await fetch("/todos", {
+            method: "POST",
+            headers: {"Content-Type": "application/json"},
+            body: JSON.stringify({title, category, priority, due_date})
+        });
+
+        document.getElementById("taskInput").value = "";
+        loadTodos(1);
+    }
+
+    async function finishTodo(id) {
+        await fetch(`/todos/${id}/done`, {method: "PUT"});
+        loadTodos(currentPage);
+    }
+
+    async function deleteTodo(id) {
+        await fetch(`/todos/${id}`, {method: "DELETE"});
+        loadTodos(currentPage);
+    }
+
+    function changePage(delta) {
+        const totalPages = Math.max(1, Math.ceil(total / pageSize));
+        const next = currentPage + delta;
+        if (next < 1 || next > totalPages) return;
+        loadTodos(next);
+    }
+
+    loadTodos(1);
+</script>
+</body>
+</html>

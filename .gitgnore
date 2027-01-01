@@ -1,0 +1,5 @@
+__pycache__/
+.pytest_cache/
+todo.db
+test_todo.db
+app.log
